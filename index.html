@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Decodificador de request — BSE Automotores</title>
+<style>
+  :root{
+    --ink:#14223A;
+    --ink-soft:#33425C;
+    --paper:#FBFAF7;
+    --surface:#FFFFFF;
+    --line:#E6E0D4;
+    --line-strong:#D8D0BF;
+    --petrol:#0E6E6E;
+    --petrol-soft:#E3F0EF;
+    --amber:#B26B12;
+    --amber-soft:#FBEFD9;
+    --muted:#6A7184;
+    --danger:#A23A2E;
+    --danger-soft:#F6E5E1;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:var(--sans);
+    background:var(--paper);
+    color:var(--ink);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:32px 20px 80px;}
+
+  /* Header */
+  header.top{
+    border-bottom:2px solid var(--ink);
+    padding-bottom:18px;margin-bottom:28px;
+    display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  }
+  .brandmark{display:flex;align-items:center;gap:12px;}
+  .glyph{
+    width:38px;height:38px;border:2px solid var(--ink);border-radius:8px;
+    display:grid;place-items:center;font-family:var(--mono);font-weight:700;
+    font-size:15px;color:var(--petrol);flex:none;letter-spacing:-1px;
+  }
+  h1{font-size:21px;font-weight:700;letter-spacing:-.02em;margin:0;}
+  .sub{font-size:13px;color:var(--muted);margin-top:2px;}
+  .eyebrow{
+    font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--petrol);font-weight:600;
+  }
+
+  /* Input panel */
+  .panel{
+    background:var(--surface);border:1px solid var(--line-strong);border-radius:14px;
+    padding:20px;margin-bottom:22px;
+  }
+  label.field-label{
+    display:block;font-family:var(--mono);font-size:11px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--muted);margin-bottom:9px;font-weight:600;
+  }
+  textarea{
+    width:100%;min-height:104px;resize:vertical;border:1px solid var(--line-strong);
+    border-radius:10px;padding:13px 14px;font-family:var(--mono);font-size:13px;
+    color:var(--ink);background:#FCFCFB;line-height:1.55;
+  }
+  textarea:focus{outline:2px solid var(--petrol);outline-offset:1px;border-color:var(--petrol);}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center;}
+  button{
+    font-family:var(--sans);font-size:14px;font-weight:600;cursor:pointer;
+    border-radius:9px;padding:10px 18px;border:1px solid transparent;transition:.12s;
+  }
+  button:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
+  .btn-primary{background:var(--ink);color:#fff;}
+  .btn-primary:hover{background:#0c1a2e;}
+  .btn-ghost{background:transparent;color:var(--ink-soft);border-color:var(--line-strong);}
+  .btn-ghost:hover{border-color:var(--ink);color:var(--ink);}
+  .spacer{flex:1;}
+
+  /* Summary bar */
+  .summary{
+    display:flex;gap:22px;flex-wrap:wrap;align-items:baseline;
+    padding:14px 4px 6px;margin-bottom:6px;border-top:1px solid var(--line);
+  }
+  .summary .stat{display:flex;align-items:baseline;gap:7px;}
+  .summary .num{font-family:var(--mono);font-size:19px;font-weight:700;}
+  .summary .num.ok{color:var(--petrol);}
+  .summary .num.warn{color:var(--danger);}
+  .summary .lbl{font-size:12px;color:var(--muted);}
+
+  /* Result rows */
+  .results{margin-top:8px;}
+  .row{
+    display:grid;
+    grid-template-columns: minmax(220px,1.1fr) 1.3fr;
+    gap:18px;align-items:start;
+    padding:16px 0;border-bottom:1px solid var(--line);
+  }
+  .row:last-child{border-bottom:none;}
+
+  .token{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .chip{
+    font-family:var(--mono);font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;
+    white-space:nowrap;
+  }
+  .chip.grp{background:#EEF1F6;color:var(--ink-soft);}
+  .chip.cod{background:var(--petrol-soft);color:var(--petrol);}
+  .chip.val{background:var(--ink);color:#fff;}
+  .sep{color:var(--line-strong);font-family:var(--mono);font-size:12px;}
+
+  .meaning .param{font-weight:700;font-size:15px;letter-spacing:-.01em;}
+  .meaning .decoded{
+    margin-top:3px;font-size:14px;color:var(--ink-soft);
+  }
+  .meaning .decoded b{color:var(--amber);font-weight:700;}
+  .meaning .raw-note{
+    margin-top:3px;font-family:var(--mono);font-size:11.5px;color:var(--muted);
+  }
+  .flag{
+    display:inline-block;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;
+    text-transform:uppercase;font-weight:600;padding:2px 7px;border-radius:5px;margin-top:5px;
+  }
+  .flag.unknown-field{background:var(--danger-soft);color:var(--danger);}
+  .flag.external{background:var(--amber-soft);color:var(--amber);}
+  .flag.no-table{background:#EEF1F6;color:var(--muted);}
+
+  .empty{
+    text-align:center;color:var(--muted);padding:46px 20px;font-size:14px;
+    border:1px dashed var(--line-strong);border-radius:12px;
+  }
+  .empty code{font-family:var(--mono);background:#EEF1F6;padding:2px 6px;border-radius:5px;font-size:12.5px;}
+
+  /* Catálogo */
+  details.cat{padding:0;overflow:hidden;}
+  details.cat summary{
+    list-style:none;cursor:pointer;padding:16px 20px;display:flex;align-items:center;
+    justify-content:space-between;gap:12px;user-select:none;
+  }
+  details.cat summary::-webkit-details-marker{display:none;}
+  .cat-title{font-weight:700;font-size:15px;}
+  .cat-title::before{content:"▸ ";color:var(--petrol);}
+  details[open] .cat-title::before{content:"▾ ";}
+  .cat-count{font-family:var(--mono);font-size:11.5px;color:var(--muted);}
+  .cat-body{padding:4px 20px 20px;border-top:1px solid var(--line);}
+  .cat-help{font-size:12.5px;color:var(--muted);margin:14px 0 12px;}
+  .cat-help code{font-family:var(--mono);background:#EEF1F6;padding:1px 5px;border-radius:4px;}
+  .cat-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .cat-add select,.cat-add input{
+    border:1px solid var(--line-strong);border-radius:8px;padding:9px 11px;
+    font-family:var(--mono);font-size:13px;color:var(--ink);background:#FCFCFB;
+  }
+  .cat-add select{flex:none;}
+  .cat-add #catCod{width:150px;}
+  .cat-add #catNom{flex:1;min-width:160px;}
+  .cat-add select:focus,.cat-add input:focus{outline:2px solid var(--petrol);outline-offset:1px;border-color:var(--petrol);}
+  .cat-list{margin:14px 0 4px;display:flex;flex-direction:column;gap:6px;}
+  .cat-item{
+    display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);
+    border-radius:8px;font-family:var(--mono);font-size:12.5px;
+  }
+  .cat-item .tag{font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:2px 6px;border-radius:4px;background:var(--petrol-soft);color:var(--petrol);font-weight:600;flex:none;}
+  .cat-item .tag.modelo{background:var(--amber-soft);color:var(--amber);}
+  .cat-item .ci-cod{font-weight:700;}
+  .cat-item .ci-arrow{color:var(--line-strong);}
+  .cat-item .ci-nom{flex:1;color:var(--ink-soft);font-family:var(--sans);}
+  .cat-item .ci-del{
+    border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:16px;
+    padding:0 4px;border-radius:5px;line-height:1;
+  }
+  .cat-item .ci-del:hover{color:var(--danger);}
+  .cat-empty{font-size:12.5px;color:var(--muted);font-style:italic;}
+  .cat-io{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;}
+  .cat-io button{padding:8px 14px;font-size:13px;}
+
+  footer.foot{margin-top:34px;font-size:12px;color:var(--muted);line-height:1.6;}
+  footer.foot b{color:var(--ink-soft);}
+
+  @media(max-width:620px){
+    .row{grid-template-columns:1fr;gap:10px;}
+    h1{font-size:18px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brandmark">
+      <div class="glyph">::</div>
+      <div>
+        <div class="eyebrow">BSE · Automotores</div>
+        <h1>Decodificador de request</h1>
+        <div class="sub">Pegá el request crudo y leé a qué campo pertenece cada dato.</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="panel">
+    <label class="field-label" for="input">Request</label>
+    <textarea id="input" placeholder=":140001:CHE700|1:140004:A1|1:140003:1999| …  (pegá la cadena completa)"></textarea>
+    <div class="controls">
+      <button class="btn-primary" id="decode">Decodificar</button>
+      <button class="btn-ghost" id="example">Cargar ejemplo</button>
+      <span class="spacer"></span>
+      <button class="btn-ghost" id="clear">Limpiar</button>
+    </div>
+  </div>
+
+  <details class="panel cat" id="catPanel">
+    <summary><span class="cat-title">Catálogo de marcas y modelos</span><span class="cat-count" id="catCount">0 cargados</span></summary>
+    <div class="cat-body">
+      <p class="cat-help">Cuando aparezca una marca o modelo sin cargar, agregá acá la equivalencia <code>código → nombre</code>. Queda guardada en este navegador.</p>
+      <div class="cat-add">
+        <select id="catTipo" aria-label="Tipo">
+          <option value="marca">Marca</option>
+          <option value="modelo">Modelo</option>
+        </select>
+        <input id="catCod" placeholder="Código (ej. CHE700)" aria-label="Código">
+        <input id="catNom" placeholder="Nombre (ej. Chevrolet Onix)" aria-label="Nombre">
+        <button class="btn-primary" id="catAdd">Agregar</button>
+      </div>
+      <div id="catList" class="cat-list"></div>
+      <div class="cat-io">
+        <button class="btn-ghost" id="catExport">Exportar catálogo</button>
+        <button class="btn-ghost" id="catImportBtn">Importar catálogo</button>
+        <input type="file" id="catImport" accept="application/json,.json" hidden>
+      </div>
+    </div>
+  </details>
+
+  <div id="output">
+    <div class="empty">
+      Pegá un request arriba y tocá <b>Decodificar</b>.<br>
+      Formato esperado: bloques <code>grupo:código:valor</code> separados por <code>|</code>.
+    </div>
+  </div>
+
+  <footer class="foot">
+    <b>Cómo lee cada bloque:</b> separa el request por <code>|</code>, y cada bloque en <code>grupo : código : valor</code>.
+    El código identifica el campo; el valor se traduce con las tablas cargadas.<br>
+    <b>Pendientes a confirmar:</b> los códigos de <b>Marca</b> (140001) y <b>Modelo</b> (140002) son catálogos externos que todavía no tengo cargados.
+    El capital de <b>RC operaciones</b> / <b>accidentes personales</b> comparte valores en UI — conviene verificar a qué campo aplica cada tabla.
+  </footer>
+
+</div>
+
+<script>
+/* ============================================================
+   DATOS DEL MAPEO  — editá acá para extender el programa
+   ============================================================ */
+
+// código de campo -> nombre legible
+const CAMPOS = {
+  "140001":"Marca",
+  "140002":"Modelo",
+  "140003":"Año",
+  "140004":"Tipo de vehículo",
+  "142001":"Combustible",
+  "140005":"Destino del vehículo",
+  "140019":"Modalidad",
+  "140006":"Sistema antihurto/seguridad",
+  "140007":"Área de circulación",
+  "140039":"Área de circulación exclusiva",
+  "140008":"Cantidad de deducibles",
+  "140038":"Limitación por edad del conductor",
+  "140020":"Auto sustituto (global extra)",
+  "140010":"Ley especial",
+  "905036":"% Bonificación comercial",
+  "905044":"% Bonificación promoción",
+  "140047":"Auto + vida",
+  "140012":"Capital de accidentes personales",
+  "140013":"Cant. de plazas a cubrir",
+  "140011":"Opción de RC a pasajeros",
+  "140009":"Capital de RC operaciones",
+  "140016":"Remolque no identificado",
+  "140032":"Capital de RC por derrame",
+  "140036":"Exceso de RC",
+  "140164":"Coberturas especiales",
+  "140017":"Cobertura adicional"
+};
+
+// campos cuyo valor es un catálogo externo (marca/modelo, cargados por el usuario)
+const CATALOGO_EXTERNO = new Set(["140001","140002"]);
+
+// catálogo de marcas/modelos cargado por el usuario, persistido en el navegador
+const LS_KEY = "bse_catalogo_v1";
+let CATALOGO = { marca:{}, modelo:{} };
+function loadCatalogo(){
+  try{ const s = localStorage.getItem(LS_KEY); if(s) CATALOGO = JSON.parse(s); }catch(e){}
+  if(!CATALOGO.marca) CATALOGO.marca = {};
+  if(!CATALOGO.modelo) CATALOGO.modelo = {};
+}
+function saveCatalogo(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(CATALOGO)); }catch(e){} }
+
+// código de campo -> { valor: descripción }
+const DECODES = {
+  "140004":{ "A1":"AUTO", "A2":"UTILITARIOS PERSONAS (RURAL, SUV, MINIBUS)", "D1":"FURGÓN", "D2":"DOBLE CABINA", "D3":"PICK UP" },
+  "142001":{ "N":"NAFTA", "M":"MIXTO (HÍBRIDO ELÉCTRICO-NAFTA/DIÉSEL)", "D":"DIÉSEL", "E":"ELECTRICIDAD" },
+  "140005":{ "A1":"PARTICULAR", "L1":"ALQUILER SIN CHOFER" },
+  "140019":{ "N":"NORMAL" },
+  "140006":{
+    "0":"NO POSEE",
+    "1":"ALARMA HOMOLOGADA",
+    "2":"INMOVILIZADOR ELECTRÓNICO TRANSPONDER (LLAVE CODIFICADA)",
+    "3":"ALARMA COMÚN, MULTLOCK O TRABA CARNEIRO",
+    "4":"RASTREADOR SATELITAL, RADIAL O CELULAR",
+    "5":"ALARMA HOMOLOGADA Y TRANSPONDER",
+    "6":"RASTREADOR Y ALARMA HOMOLOGADA O TRANSPONDER",
+    "31":"SISTEMA DE ASISTENCIA AL CONDUCTOR"
+  },
+  "140007":{ "1":"MONTEVIDEO", "2":"CANELONES ÁREA METROPOLITANA Y ZONA BALNEARIA", "3":"INTERIOR ZONA 3", "4":"RESTO DEL PAÍS" },
+  "140039":{ "N":"NO", "S":"SI" },
+  "140008":{ "1":"UN DEDUCIBLE", "1.5":"UN DEDUCIBLE Y MEDIO", "2":"DOS DEDUCIBLES", "2.5":"DOS DEDUCIBLES Y MEDIO", "3":"TRES DEDUCIBLES" },
+  "140038":{ "0":"NO APLICA", "1":"EDAD ENTRE 35 Y 55 AÑOS", "2":"EDAD ENTRE 56 Y 75 AÑOS" },
+  "140020":{ "0":"NO", "1":"SI" },
+  "140010":{ "N":"NO", "S":"SI" },
+  "140047":{ "N":"NO", "S":"SI" },
+  "140016":{ "N":"NO", "S":"SI" },
+  "140012":{
+    "0":"SIN COBERTURA",
+    "10":"UI 1.250.000 P.P. — UI 3.750.000 P.EVENTO",
+    "20":"UI 2.500.000 P.P. — UI 7.500.000 P.EVENTO",
+    "30":"UI 3.750.000 P.P. — UI 11.250.000 P.EVENTO",
+    "40":"UI 5.000.000 P.P. — UI 15.000.000 P.EVENTO"
+  },
+  "140009":{
+    "0":"SIN COBERTURA",
+    "20":"RC (UI 2.500.000)"
+  }
+};
+
+const EJEMPLO = ":140001:CHE700|1:140004:A1|1:140003:1999|1:142001:N|1:140002:VEC030|1:140005:A1|1:140019:N|1:140006:0|1:140007:1|1:140039:N|1:140008:1|1:140038:1|1:140020:0|1:140010:N|1:905036:10.00|1:905044:0.00|2:140047:N|2:140012:0|2:140013:0|2:140011:0|3:140009:20|3:140016:N|3:140032:0|3:140036:0|3:140164:0|3:140017:0";
+
+/* ============================================================
+   LÓGICA
+   ============================================================ */
+
+function splitRequest(raw){
+  let txt = raw.trim();
+  if(!txt) return [];
+  // Separador principal: "|". Si no hay, probamos tab o salto de línea (pegado desde Excel).
+  let sep = txt.includes("|") ? "|" : (txt.includes("\t") ? "\t" : "\n");
+  return txt.split(sep).map(s=>s.trim()).filter(s=>s.length>0);
+}
+
+function parseToken(tok){
+  // formato grupo:codigo:valor  (grupo puede venir vacío: ":140001:CHE700")
+  const parts = tok.split(":");
+  if(parts.length < 3) return null; // no es un bloque válido
+  const grupo = parts[0] || "—";
+  const codigo = parts[1];
+  const valor = parts.slice(2).join(":"); // por si el valor trae ":"
+  return { grupo, codigo, valor, original: tok };
+}
+
+function decodeToken(t){
+  const nombre = CAMPOS[t.codigo] || null;
+  let decoded = null, status = "ok";
+
+  if(!nombre){
+    status = "unknown-field";
+  } else if(CATALOGO_EXTERNO.has(t.codigo)){
+    const tipo = t.codigo === "140001" ? "marca" : "modelo";
+    decoded = (CATALOGO[tipo] && CATALOGO[tipo][t.valor]) || null;
+    status = decoded ? "ok" : "external";
+  } else if(DECODES[t.codigo]){
+    decoded = DECODES[t.codigo][t.valor] || null;
+    if(decoded === null) status = "value-unknown";
+  } else {
+    status = "no-table"; // campo conocido pero el valor va literal (años, montos, %)
+  }
+  return { ...t, nombre, decoded, status };
+}
+
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+function renderRow(r){
+  const param = r.nombre ? esc(r.nombre) : "Campo desconocido";
+
+  let meaning = "";
+  if(r.status === "external"){
+    const tipo = r.codigo === "140001" ? "marca" : "modelo";
+    meaning = `<div class="decoded">Código: <b>${esc(r.valor)}</b></div>
+               <span class="flag external">${tipo} sin cargar · agregala al catálogo ↓</span>`;
+  } else if(r.status === "unknown-field"){
+    meaning = `<div class="raw-note">código ${esc(r.codigo)} no reconocido</div>
+               <span class="flag unknown-field">campo desconocido</span>`;
+  } else if(r.status === "no-table"){
+    meaning = `<div class="decoded">Valor: <b>${esc(r.valor)}</b></div>`;
+  } else if(r.status === "value-unknown"){
+    meaning = `<div class="decoded">Valor sin traducir: <b>${esc(r.valor)}</b></div>
+               <span class="flag no-table">valor fuera de tabla</span>`;
+  } else { // ok
+    meaning = `<div class="decoded">${esc(r.decoded)}</div>`;
+  }
+
+  return `<div class="row">
+    <div class="token">
+      <span class="chip grp">${esc(r.grupo)}</span><span class="sep">:</span>
+      <span class="chip cod">${esc(r.codigo)}</span><span class="sep">:</span>
+      <span class="chip val">${esc(r.valor)===""?"∅":esc(r.valor)}</span>
+    </div>
+    <div class="meaning">
+      <div class="param">${param}</div>
+      ${meaning}
+    </div>
+  </div>`;
+}
+
+function decode(){
+  const raw = document.getElementById("input").value;
+  const out = document.getElementById("output");
+  const tokens = splitRequest(raw);
+
+  if(tokens.length === 0){
+    out.innerHTML = `<div class="empty">No encontré ningún bloque. Pegá el request y volvé a tocar <b>Decodificar</b>.</div>`;
+    return;
+  }
+
+  const rows = tokens.map(parseToken).filter(Boolean).map(decodeToken);
+  const ignored = tokens.length - rows.length;
+  const unknown = rows.filter(r=>r.status==="unknown-field" || r.status==="value-unknown").length;
+  const ok = rows.length - unknown;
+
+  const summary = `<div class="summary">
+    <div class="stat"><span class="num">${rows.length}</span><span class="lbl">campos detectados</span></div>
+    <div class="stat"><span class="num ok">${ok}</span><span class="lbl">interpretados</span></div>
+    ${unknown?`<div class="stat"><span class="num warn">${unknown}</span><span class="lbl">a revisar</span></div>`:""}
+  </div>`;
+
+  out.innerHTML = summary + `<div class="results">${rows.map(renderRow).join("")}</div>`;
+}
+
+document.getElementById("decode").addEventListener("click", decode);
+document.getElementById("example").addEventListener("click", ()=>{
+  document.getElementById("input").value = EJEMPLO;
+  decode();
+});
+document.getElementById("clear").addEventListener("click", ()=>{
+  document.getElementById("input").value = "";
+  document.getElementById("output").innerHTML =
+    `<div class="empty">Pegá un request arriba y tocá <b>Decodificar</b>.<br>Formato esperado: bloques <code>grupo:código:valor</code> separados por <code>|</code>.</div>`;
+});
+
+// Atajo: Ctrl/Cmd + Enter para decodificar
+document.getElementById("input").addEventListener("keydown",(e)=>{
+  if((e.ctrlKey||e.metaKey) && e.key==="Enter"){ decode(); }
+});
+
+/* ---------- Catálogo de marcas y modelos ---------- */
+function renderCatalogo(){
+  const list = document.getElementById("catList");
+  const entries = [];
+  for(const tipo of ["marca","modelo"]){
+    for(const cod of Object.keys(CATALOGO[tipo]).sort()){
+      entries.push({tipo, cod, nom:CATALOGO[tipo][cod]});
+    }
+  }
+  document.getElementById("catCount").textContent =
+    entries.length + (entries.length===1 ? " cargado" : " cargados");
+
+  if(entries.length === 0){
+    list.innerHTML = `<div class="cat-empty">Todavía no cargaste ninguna marca ni modelo.</div>`;
+    return;
+  }
+  list.innerHTML = entries.map(e=>`
+    <div class="cat-item">
+      <span class="tag ${e.tipo}">${e.tipo}</span>
+      <span class="ci-cod">${esc(e.cod)}</span>
+      <span class="ci-arrow">→</span>
+      <span class="ci-nom">${esc(e.nom)}</span>
+      <button class="ci-del" data-tipo="${e.tipo}" data-cod="${esc(e.cod)}" title="Quitar" aria-label="Quitar">×</button>
+    </div>`).join("");
+}
+
+function reDecodeSiHay(){
+  if(document.getElementById("input").value.trim()) decode();
+}
+
+document.getElementById("catAdd").addEventListener("click", ()=>{
+  const tipo = document.getElementById("catTipo").value;
+  const cod = document.getElementById("catCod").value.trim();
+  const nom = document.getElementById("catNom").value.trim();
+  if(!cod || !nom){ return; }
+  CATALOGO[tipo][cod] = nom;
+  saveCatalogo();
+  document.getElementById("catCod").value = "";
+  document.getElementById("catNom").value = "";
+  document.getElementById("catCod").focus();
+  renderCatalogo();
+  reDecodeSiHay();
+});
+
+document.getElementById("catList").addEventListener("click",(e)=>{
+  const b = e.target.closest(".ci-del");
+  if(!b) return;
+  delete CATALOGO[b.dataset.tipo][b.dataset.cod];
+  saveCatalogo();
+  renderCatalogo();
+  reDecodeSiHay();
+});
+
+document.getElementById("catExport").addEventListener("click", ()=>{
+  const blob = new Blob([JSON.stringify(CATALOGO,null,2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "catalogo_bse.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+document.getElementById("catImportBtn").addEventListener("click", ()=>{
+  document.getElementById("catImport").click();
+});
+document.getElementById("catImport").addEventListener("change",(e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const data = JSON.parse(reader.result);
+      for(const tipo of ["marca","modelo"]){
+        if(data[tipo]) Object.assign(CATALOGO[tipo], data[tipo]);
+      }
+      saveCatalogo();
+      renderCatalogo();
+      reDecodeSiHay();
+    }catch(err){
+      alert("No pude leer el archivo: no parece un catálogo válido (.json).");
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+});
+
+// Enter dentro de los campos del catálogo agrega
+["catCod","catNom"].forEach(id=>{
+  document.getElementById(id).addEventListener("keydown",(e)=>{
+    if(e.key==="Enter") document.getElementById("catAdd").click();
+  });
+});
+
+loadCatalogo();
+renderCatalogo();
+</script>
+</body>
+</html>
